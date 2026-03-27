@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Interativo: Administração da Produção II</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            bg: '#fafaf9',      /* stone-50 */
+                            surface: '#ffffff',
+                            text: '#292524',    /* stone-800 */
+                            muted: '#78716c',   /* stone-500 */
+                            accent: '#0d9488',  /* teal-600 */
+                            accentHover: '#0f766e',
+                            secondary: '#ca8a04' /* yellow-600 */
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Embedded CSS explicitly for Chart Container constraints & Custom HTML Shapes */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px; 
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 350px; }
+        }
+
+        /* HTML/CSS Shapes for BPMN (No SVG) */
+        .shape-event {
+            width: 40px; height: 40px; border-radius: 50%; border: 2px solid #0d9488;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .shape-event.end { border-width: 4px; }
+        .shape-activity {
+            width: 60px; height: 40px; border-radius: 8px; border: 2px solid #0d9488;
+        }
+        .shape-gateway {
+            width: 40px; height: 40px; border: 2px solid #0d9488; transform: rotate(45deg);
+        }
+        .shape-pool {
+            width: 60px; height: 40px; border: 2px solid #0d9488; display: flex;
+        }
+        .shape-pool-title { width: 15px; border-right: 2px solid #0d9488; }
+        
+        .tab-active { border-bottom: 2px solid #0d9488; color: #0d9488; font-weight: 600; }
+        .tab-inactive { border-bottom: 2px solid transparent; color: #78716c; }
+    </style>
+</head>
+
+<!-- Chosen Palette: Warm Neutrals with Teal and Yellow Accents (Stone-50 background, Teal-600 interactions) -->
+<!-- Application Structure Plan: The SPA is structured as a linear but highly interactive dashboard divided into 4 thematic modules. 1. O Sistema Produtivo (Interactive flow), 2. Essenciais vs Apoio (Chart.js Visualization), 3. Mapeamento BPMN (Interactive grid and AS-IS/TO-BE toggle), 4. Padronização POP (Interactive checklist). This structure was chosen because it naturally progresses from high-level operational concepts down to specific process mapping and documentation, mirroring a real-world continuous improvement cycle. -->
+<!-- Visualization & Content Choices: 
+  - Goal: Inform/Process Flow -> Viz: Interactive Flexbox Diagram -> Justification: Allows user to click Input/Transform/Output to reveal definitions without overwhelming text.
+  - Goal: Compare -> Viz: Chart.js Doughnut Chart -> Justification: Shows the proportional division of organizational processes (Essenciais vs Apoio) conceptually.
+  - Goal: Organize -> Viz: HTML/CSS Shape Grid -> Justification: Recreates BPMN symbols purely with CSS borders/shapes (NO SVG) to allow clickable exploration of notation rules.
+  - Goal: Change -> Viz: Interactive AS-IS/TO-BE Toggle -> Justification: Visually demonstrates process improvement concepts.
+  Confirming NO SVG/Mermaid used. -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+<body class="bg-brand-bg text-brand-text font-sans antialiased">
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white border-b border-stone-200 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-xl font-bold text-brand-accent">⚙️ AdminProdução<span class="text-brand-secondary">II</span></span>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <a href="#sistema" class="text-sm font-medium text-brand-muted hover:text-brand-accent transition-colors">Sistema Produtivo</a>
+                    <a href="#processos" class="text-sm font-medium text-brand-muted hover:text-brand-accent transition-colors">Tipos de Processo</a>
+                    <a href="#bpmn" class="text-sm font-medium text-brand-muted hover:text-brand-accent transition-colors">Mapeamento BPMN</a>
+                    <a href="#pop" class="text-sm font-medium text-brand-muted hover:text-brand-accent transition-colors">Padronização (POP)</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="max-w-4xl mx-auto px-4 py-12 text-center">
+        <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight mb-4">Gestão de Operações e Processos</h1>
+        <p class="text-lg text-brand-muted mb-8">Explore interativamente os fundamentos da Administração da Produção, desde o modelo de transformação até o mapeamento avançado com BPMN e padronização.</p>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 pb-20 space-y-20">
+
+        <!-- Módulo 1: Sistema Produtivo -->
+        <section id="sistema" class="scroll-mt-24">
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-8">
+                <h2 class="text-2xl font-bold mb-2">1. O Sistema de Transformação</h2>
+                <p class="text-brand-muted mb-8">Todas as operações criam serviços e produtos convertendo entradas (inputs) em saídas (outputs). Clique nas etapas abaixo para explorar os elementos de cada fase.</p>
+
+                <!-- Interactive Flow -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                    <button onclick="updateSystemDetail('input')" class="sys-btn p-4 rounded-xl border-2 border-brand-accent bg-teal-50 text-center hover:bg-teal-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-accent">
+                        <div class="text-2xl mb-2">📥</div>
+                        <h3 class="font-bold">1. Inputs (Entradas)</h3>
+                        <p class="text-xs text-brand-muted mt-1">Recursos físicos e abstratos</p>
+                    </button>
+                    <button onclick="updateSystemDetail('transform')" class="sys-btn p-4 rounded-xl border border-stone-200 bg-stone-50 text-center hover:bg-stone-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-accent">
+                        <div class="text-2xl mb-2">⚙️</div>
+                        <h3 class="font-bold">2. Transformação</h3>
+                        <p class="text-xs text-brand-muted mt-1">O processo em si</p>
+                    </button>
+                    <button onclick="updateSystemDetail('output')" class="sys-btn p-4 rounded-xl border border-stone-200 bg-stone-50 text-center hover:bg-stone-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-accent">
+                        <div class="text-2xl mb-2">📦</div>
+                        <h3 class="font-bold">3. Outputs (Saídas)</h3>
+                        <p class="text-xs text-brand-muted mt-1">Produtos e Serviços</p>
+                    </button>
+                </div>
+
+                <!-- Detail Panel -->
+                <div id="system-detail-panel" class="bg-stone-50 rounded-xl p-6 border border-stone-200 min-h-[150px]">
+                    <h4 class="text-lg font-bold text-brand-accent mb-2">Inputs: Os recursos que alimentam o sistema</h4>
+                    <p class="text-sm text-stone-700 mb-4">Dividem-se em duas categorias cruciais:</p>
+                    <ul class="list-disc pl-5 text-sm text-stone-700 space-y-2">
+                        <li><strong>Recursos Transformados (Sofrem a ação):</strong> Materiais, Informações e Clientes.</li>
+                        <li><strong>Recursos de Transformação (Agem sobre os recursos):</strong> Instalações físicas e Funcionários.</li>
+                    </ul>
+                </div>
+
+                <!-- Manufatura vs Serviço Toggle -->
+                <div class="mt-10 border-t border-stone-200 pt-8">
+                    <h3 class="text-xl font-bold mb-4">A Natureza do Output: Manufatura vs. Serviço</h3>
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <div class="flex-1 bg-white border border-stone-200 rounded-xl p-5 shadow-sm">
+                            <h4 class="font-bold text-brand-accent mb-2 border-b pb-2">🏭 Processos de Manufatura</h4>
+                            <p class="text-sm text-stone-700">Modificam os materiais em propriedades físicas, forma, tamanho ou acabamento de superfície. O resultado é um produto tangível que pode ser estocado.</p>
+                        </div>
+                        <div class="flex-1 bg-white border border-stone-200 rounded-xl p-5 shadow-sm">
+                            <h4 class="font-bold text-brand-secondary mb-2 border-b pb-2">👥 Processos de Serviço</h4>
+                            <p class="text-sm text-stone-700">Não modificam propriedades físicas nessas dimensões. Geram produtos intangíveis, geralmente com alto contato com o cliente e não podem ser estocados.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Módulo 2: Hierarquia e Tipos de Processo -->
+        <section id="processos" class="scroll-mt-24">
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-8">
+                <h2 class="text-2xl font-bold mb-2">2. Hierarquia e Tipos de Processos</h2>
+                <p class="text-brand-muted mb-8">As organizações são compostas por uma complexa teia de atividades. Elas se dividem basicamente entre processos que entregam valor direto e processos que sustentam a operação.</p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                    <div>
+                        <!-- Chart Container -->
+                        <div class="chart-container">
+                            <canvas id="processChart"></canvas>
+                        </div>
+                        <p class="text-center text-xs text-brand-muted mt-4">Proporção conceitual de foco organizacional</p>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <div class="border-l-4 border-brand-accent pl-4">
+                            <h3 class="text-lg font-bold text-brand-text mb-1">Processos Essenciais</h3>
+                            <p class="text-sm text-brand-muted">Entregam valor diretamente a clientes externos. Refletem a missão, visão e valores. Interagem com o mercado.</p>
+                            <div class="mt-2 text-xs bg-teal-50 text-teal-800 p-2 rounded inline-block">Ex: Produção, P&D, Execução de Pedidos.</div>
+                        </div>
+                        <div class="border-l-4 border-brand-secondary pl-4">
+                            <h3 class="text-lg font-bold text-brand-text mb-1">Processos de Apoio</h3>
+                            <p class="text-sm text-brand-muted">Provêm recursos e insumos vitais aos processos essenciais. O "cliente" deste processo geralmente é interno.</p>
+                            <div class="mt-2 text-xs bg-yellow-50 text-yellow-800 p-2 rounded inline-block">Ex: Recrutamento, Treinamento, Finanças, TI.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Módulo 3: Mapeamento BPMN -->
+        <section id="bpmn" class="scroll-mt-24">
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-8">
+                <h2 class="text-2xl font-bold mb-2">3. Notação BPMN e Melhoria Contínua</h2>
+                <p class="text-brand-muted mb-6">O Business Process Model and Notation (BPMN) é o padrão para desenhar processos. Compreender a situação atual permite desenhar o futuro.</p>
+
+                <!-- AS-IS vs TO-BE -->
+                <div class="mb-10 bg-stone-50 rounded-xl p-6 border border-stone-200">
+                    <div class="flex justify-between items-center mb-4 border-b border-stone-200 pb-2">
+                        <h3 class="text-lg font-bold">Análise de Processo</h3>
+                        <div class="flex space-x-2">
+                            <button onclick="toggleAnalysis('asis')" id="btn-asis" class="px-4 py-1 text-sm font-bold bg-stone-200 text-stone-700 rounded-full transition-colors">AS-IS</button>
+                            <button onclick="toggleAnalysis('tobe')" id="btn-tobe" class="px-4 py-1 text-sm font-bold bg-transparent text-stone-500 rounded-full transition-colors hover:bg-stone-100">TO-BE</button>
+                        </div>
+                    </div>
+                    <div id="analysis-content">
+                        <div class="flex items-start space-x-4">
+                            <div class="text-3xl">📉</div>
+                            <div>
+                                <h4 class="font-bold text-stone-800">Cenário AS-IS (Como É)</h4>
+                                <p class="text-sm text-stone-600 mt-1">Representa a situação atual do processo, descrevendo o fluxo real exatamente como funciona hoje, incluindo seus erros, atividades manuais duplicadas e gargalos. <br><br><em>Exemplo: Agendamento de clínica por telefone, sujeito a erros humanos e atrasos.</em></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BPMN Interactive Grid -->
+                <h3 class="text-lg font-bold mb-4">Dicionário Interativo BPMN</h3>
+                <p class="text-sm text-brand-muted mb-4">Clique nos elementos visuais abaixo para revelar suas regras de mapeamento.</p>
+                
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <!-- Pool -->
+                    <button onclick="showBPMNDetail('pool')" class="flex flex-col items-center justify-center p-4 border border-stone-200 rounded-xl hover:border-brand-accent transition-colors bg-white">
+                        <div class="shape-pool mb-2">
+                            <div class="shape-pool-title"></div>
+                        </div>
+                        <span class="text-sm font-bold">Piscina / Raia</span>
+                    </button>
+                    <!-- Evento -->
+                    <button onclick="showBPMNDetail('event')" class="flex flex-col items-center justify-center p-4 border border-stone-200 rounded-xl hover:border-brand-accent transition-colors bg-white">
+                        <div class="shape-event mb-2"></div>
+                        <span class="text-sm font-bold">Eventos</span>
+                    </button>
+                    <!-- Atividade -->
+                    <button onclick="showBPMNDetail('activity')" class="flex flex-col items-center justify-center p-4 border border-stone-200 rounded-xl hover:border-brand-accent transition-colors bg-white">
+                        <div class="shape-activity mb-2"></div>
+                        <span class="text-sm font-bold">Atividade</span>
+                    </button>
+                    <!-- Gateway -->
+                    <button onclick="showBPMNDetail('gateway')" class="flex flex-col items-center justify-center p-4 border border-stone-200 rounded-xl hover:border-brand-accent transition-colors bg-white">
+                        <div class="shape-gateway mb-2"></div>
+                        <span class="text-sm font-bold">Gateway</span>
+                    </button>
+                </div>
+
+                <!-- BPMN Details Output -->
+                <div id="bpmn-detail" class="mt-6 p-4 bg-teal-50 border-l-4 border-brand-accent rounded-r-xl hidden">
+                    <h4 id="bpmn-title" class="font-bold text-brand-text mb-1"></h4>
+                    <p id="bpmn-desc" class="text-sm text-stone-700"></p>
+                    <p id="bpmn-rule" class="text-xs text-brand-accent mt-2 font-semibold"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Módulo 4: POP -->
+        <section id="pop" class="scroll-mt-24">
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-8">
+                <div class="flex flex-col md:flex-row gap-8 items-center">
+                    <div class="flex-1">
+                        <h2 class="text-2xl font-bold mb-2">4. Padronização (POP)</h2>
+                        <p class="text-brand-muted mb-4">O Procedimento Operacional Padrão documenta como as tarefas devem ser executadas. Funciona como um manual rotineiro após a definição do processo "TO-BE".</p>
+                        <p class="text-sm text-stone-700 mb-6">Explore os elementos obrigatórios da estrutura de um POP:</p>
+                        
+                        <div class="space-y-3">
+                            <div class="flex items-center space-x-3 cursor-pointer group" onclick="togglePopDesc('obj')">
+                                <div class="w-6 h-6 rounded bg-stone-200 flex items-center justify-center text-xs group-hover:bg-brand-secondary group-hover:text-white transition-colors">1</div>
+                                <span class="font-medium">Objetivos</span>
+                            </div>
+                            <p id="pop-obj" class="text-sm text-stone-600 pl-9 hidden">Define o propósito claro daquele procedimento específico.</p>
+
+                            <div class="flex items-center space-x-3 cursor-pointer group" onclick="togglePopDesc('proc')">
+                                <div class="w-6 h-6 rounded bg-stone-200 flex items-center justify-center text-xs group-hover:bg-brand-secondary group-hover:text-white transition-colors">2</div>
+                                <span class="font-medium">Procedimentos</span>
+                            </div>
+                            <p id="pop-proc" class="text-sm text-stone-600 pl-9 hidden">O passo a passo detalhado de como executar a atividade.</p>
+
+                            <div class="flex items-center space-x-3 cursor-pointer group" onclick="togglePopDesc('obs')">
+                                <div class="w-6 h-6 rounded bg-stone-200 flex items-center justify-center text-xs group-hover:bg-brand-secondary group-hover:text-white transition-colors">3</div>
+                                <span class="font-medium">Observações</span>
+                            </div>
+                            <p id="pop-obs" class="text-sm text-stone-600 pl-9 hidden">Avisos importantes, recursos necessários ou dicas de segurança.</p>
+
+                            <div class="flex items-center space-x-3 cursor-pointer group" onclick="togglePopDesc('alt')">
+                                <div class="w-6 h-6 rounded bg-stone-200 flex items-center justify-center text-xs group-hover:bg-brand-secondary group-hover:text-white transition-colors">4</div>
+                                <span class="font-medium">Alterações (Revisões)</span>
+                            </div>
+                            <p id="pop-alt" class="text-sm text-stone-600 pl-9 hidden">Histórico do que mudou em relação à versão anterior do documento.</p>
+
+                            <div class="flex items-center space-x-3 cursor-pointer group" onclick="togglePopDesc('apr')">
+                                <div class="w-6 h-6 rounded bg-stone-200 flex items-center justify-center text-xs group-hover:bg-brand-secondary group-hover:text-white transition-colors">5</div>
+                                <span class="font-medium">Folha de Aprovação</span>
+                            </div>
+                            <p id="pop-apr" class="text-sm text-stone-600 pl-9 hidden">Assinaturas de quem elaborou, revisou e aprovou (gestor), garantindo a validade institucional.</p>
+                        </div>
+                    </div>
+                    <div class="flex-1 bg-stone-100 p-6 rounded-xl border border-stone-200 text-center">
+                        <div class="text-6xl mb-4">📋</div>
+                        <h4 class="font-bold mb-2">Gestão Visual</h4>
+                        <p class="text-sm text-stone-700">Uma boa prática é utilizar pastas organizadoras (como as do tipo Isoflex) presas em paredes ou máquinas, facilitando a consulta rápida do POP pelos operadores na linha de frente.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white border-t border-stone-200 py-8 text-center text-sm text-brand-muted">
+        <p>Desenvolvido para revisão da disciplina de Administração da Produção II.</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Data for Interactive Flow
+        const systemData = {
+            input: {
+                title: "Inputs: Os recursos que alimentam o sistema",
+                desc: "Dividem-se em duas categorias cruciais:",
+                items: [
+                    "<strong>Recursos Transformados (Sofrem a ação):</strong> Materiais, Informações e Clientes.",
+                    "<strong>Recursos de Transformação (Agem sobre os recursos):</strong> Instalações físicas e Funcionários."
+                ]
+            },
+            transform: {
+                title: "Processo de Transformação: Ação que gera valor",
+                desc: "É o arranjo de recursos e atividades onde o trabalho acontece.",
+                items: [
+                    "Modifica os recursos transformados.",
+                    "Assegura a eficiência e a eficácia operacional.",
+                    "Aplica regras de negócio para satisfazer necessidades."
+                ]
+            },
+            output: {
+                title: "Outputs: Resultados finais",
+                desc: "O que é entregue ao cliente ao final do ciclo.",
+                items: [
+                    "<strong>Produtos (Manufatura):</strong> Bens físicos tangíveis.",
+                    "<strong>Serviços:</strong> Bens intangíveis baseados em experiências ou modificação de estado.",
+                    "Devem obrigatoriamente conter <strong>Valor Agregado</strong>."
+                ]
+            }
+        };
+
+        function updateSystemDetail(key) {
+            // Update UI buttons
+            document.querySelectorAll('.sys-btn').forEach(btn => {
+                btn.classList.remove('border-brand-accent', 'border-2', 'bg-teal-50');
+                btn.classList.add('border-stone-200', 'border', 'bg-stone-50');
+            });
+            event.currentTarget.classList.remove('border-stone-200', 'border', 'bg-stone-50');
+            event.currentTarget.classList.add('border-brand-accent', 'border-2', 'bg-teal-50');
+
+            // Update Panel Content
+            const panel = document.getElementById('system-detail-panel');
+            const data = systemData[key];
+            
+            let listHTML = '';
+            data.items.forEach(item => {
+                listHTML += `<li>${item}</li>`;
+            });
+
+            panel.innerHTML = `
+                <h4 class="text-lg font-bold text-brand-accent mb-2">${data.title}</h4>
+                <p class="text-sm text-stone-700 mb-4">${data.desc}</p>
+                <ul class="list-disc pl-5 text-sm text-stone-700 space-y-2">
+                    ${listHTML}
+                </ul>
+            `;
+        }
+
+        // Chart.js Initialization
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('processChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Processos Essenciais', 'Processos de Apoio'],
+                    datasets: [{
+                        data: [60, 40], // Conceptual data
+                        backgroundColor: [
+                            '#0d9488', // Teal
+                            '#ca8a04'  // Yellow
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // Required to respect container bounds
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { family: 'sans-serif', size: 12 },
+                                color: '#292524'
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    // Custom tooltip wrapping conceptually
+                                    let label = context.label || '';
+                                    if (label) { label += ': '; }
+                                    let detail = context.label === 'Processos Essenciais' 
+                                        ? 'Foco Externo / Valor Direto' 
+                                        : 'Foco Interno / Sustentação';
+                                    return label + detail;
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        });
+
+        // AS-IS vs TO-BE Toggle
+        const analysisData = {
+            asis: {
+                icon: "📉",
+                title: "Cenário AS-IS (Como É)",
+                desc: "Representa a situação atual do processo, descrevendo o fluxo real exatamente como funciona hoje, incluindo seus erros, atividades manuais duplicadas e gargalos. <br><br><em>Exemplo: Agendamento de clínica por telefone, sujeito a erros humanos e atrasos.</em>"
+            },
+            tobe: {
+                icon: "🚀",
+                title: "Cenário TO-BE (Como Será)",
+                desc: "É o estado desejado do processo. Resulta do redesenho visando aumentar eficiência, reduzir custos e eliminar desperdícios. <br><br><em>Exemplo: Implantação de sistema online automático onde pacientes veem a agenda em tempo real.</em>"
+            }
+        };
+
+        function toggleAnalysis(type) {
+            const btnAsis = document.getElementById('btn-asis');
+            const btnTobe = document.getElementById('btn-tobe');
+            const content = document.getElementById('analysis-content');
+
+            if (type === 'asis') {
+                btnAsis.className = "px-4 py-1 text-sm font-bold bg-stone-200 text-stone-700 rounded-full transition-colors";
+                btnTobe.className = "px-4 py-1 text-sm font-bold bg-transparent text-stone-500 rounded-full transition-colors hover:bg-stone-100";
+            } else {
+                btnTobe.className = "px-4 py-1 text-sm font-bold bg-brand-accent text-white rounded-full transition-colors";
+                btnAsis.className = "px-4 py-1 text-sm font-bold bg-transparent text-stone-500 rounded-full transition-colors hover:bg-stone-100";
+            }
+
+            content.innerHTML = `
+                <div class="flex items-start space-x-4 animate-[fadeIn_0.3s_ease-in-out]">
+                    <div class="text-3xl">${analysisData[type].icon}</div>
+                    <div>
+                        <h4 class="font-bold text-stone-800">${analysisData[type].title}</h4>
+                        <p class="text-sm text-stone-600 mt-1">${analysisData[type].desc}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // BPMN Dictionary
+        const bpmnData = {
+            pool: {
+                title: "Piscinas e Raias (Pools & Lanes)",
+                desc: "Usadas para representar processos e organizar atividades. As raias subdividem a piscina por departamento ou papel.",
+                rule: "Regra Crítica: Cada piscina = 1 processo. Não crie fluxo fora da piscina. Não desenhe a mesma tarefa em várias raias."
+            },
+            event: {
+                title: "Eventos (Início, Intermediário, Fim)",
+                desc: "Indicam onde o processo inicia, sofre uma consequência no meio, ou termina.",
+                rule: "Boa Prática: Se houver duas formas distintas de o processo acabar, use DUAS bolinhas de fim independentes."
+            },
+            activity: {
+                title: "Atividade / Subprocesso",
+                desc: "Ação de trabalho que consome tempo. Subprocessos agrupam atividades e podem ser expandidos.",
+                rule: "Boa Prática: Nomear sempre com Verbo de Ação + Complemento (Ex: 'Emitir nota fiscal'). Ter sempre uma entrada e uma saída."
+            },
+            gateway: {
+                title: "Pontos de Decisão (Gateways)",
+                desc: "Controlam se o fluxo diverge ou converge (caminhos alternativos).",
+                rule: "Boa Prática: Sempre que criar um gateway para ramificar, crie outro adiante para unificar o fluxo."
+            }
+        };
+
+        function showBPMNDetail(key) {
+            const panel = document.getElementById('bpmn-detail');
+            document.getElementById('bpmn-title').innerText = bpmnData[key].title;
+            document.getElementById('bpmn-desc').innerText = bpmnData[key].desc;
+            document.getElementById('bpmn-rule').innerText = bpmnData[key].rule;
+            panel.classList.remove('hidden');
+        }
+
+        // POP Checklist Toggle
+        function togglePopDesc(id) {
+            const element = document.getElementById('pop-' + id);
+            if(element.classList.contains('hidden')) {
+                element.classList.remove('hidden');
+            } else {
+                element.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
